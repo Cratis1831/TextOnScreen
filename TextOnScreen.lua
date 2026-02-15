@@ -9,6 +9,7 @@ local ENTRY_DEFAULTS = {
 	color = { r = 1, g = 1, b = 1, a = 1 },
 	showWhenClosed = true,
 	position = { point = "CENTER", relativePoint = "CENTER", x = 0, y = 0 },
+	movable = true,
 }
 
 local DEFAULTS = {
@@ -82,6 +83,8 @@ function Addon:ApplySettings(isConfigOpen)
 			local pos = entry.position or ENTRY_DEFAULTS.position
 			frame:ClearAllPoints()
 			frame:SetPoint(pos.point or "CENTER", UIParent, pos.relativePoint or "CENTER", pos.x or 0, pos.y or 0)
+
+			frame:SetMovable(entry.movable)
 
 			local shouldShow
 			if isConfigOpen then
@@ -173,6 +176,9 @@ function Addon:CreateOnScreenText(entryId)
 
 	frame:SetScript("OnDragStart", function(f)
 		if InCombatLockdown and InCombatLockdown() then
+			return
+		end
+		if not frame:IsMovable() then
 			return
 		end
 		Addon:SelectEntry(entryId)
@@ -415,6 +421,7 @@ function Addon:RefreshEditor()
 		self.ui.showCheck:SetChecked(false)
 		self.ui.fontSizeValue:SetText("")
 		self:RefreshPositionDisplay()
+		self:RefreshLockedDisplay()
 		return
 	end
 
@@ -426,6 +433,7 @@ function Addon:RefreshEditor()
 	self.ui.showCheck:SetChecked(not not entry.showWhenClosed)
 	self.ui.fontSizeValue:SetText(tostring(tonumber(entry.fontSize) or ENTRY_DEFAULTS.fontSize))
 	self:RefreshPositionDisplay()
+	self:RefreshLockedDisplay()
 end
 
 function Addon:RefreshPositionDisplay()
@@ -465,12 +473,28 @@ function Addon:RefreshPositionDisplayFromFrame(entryId)
 	self.ui.coordLabel:SetText("X: " .. tostring(x) .. "  Y: " .. tostring(y))
 end
 
+function Addon:RefreshLockedDisplay()
+	if not (self.ui and self.ui.lockedLabel and TextOnScreenDB) then
+		return
+	end
+	local frame = self.entryFrames[TextOnScreenDB.selectedId]
+	if not frame then
+		self.ui.lockedLabel:SetText("Locked: -")
+		return
+	end
+	local isLocked = frame:IsMovable()
+	self.ui.lockedLabel:SetText("Locked: " .. tostring(not isLocked))
+end
+
 function Addon:NudgeSelectedEntry(dx, dy)
 	if not TextOnScreenDB then
 		return
 	end
 	local entry = GetEntryById(TextOnScreenDB.selectedId)
 	if not entry then
+		return
+	end
+	if not entry.movable then
 		return
 	end
 	entry.position = entry.position or {}
@@ -480,6 +504,40 @@ function Addon:NudgeSelectedEntry(dx, dy)
 	entry.position.y = (entry.position.y or 0) + dy
 	self:ApplySettings(true)
 	self:RefreshPositionDisplay()
+end
+
+function Addon:LockSelectedEntry()
+	if not TextOnScreenDB then
+		return
+	end
+	local entry = GetEntryById(TextOnScreenDB.selectedId)
+	if not entry then
+		return
+	end
+	local frame = self.entryFrames[TextOnScreenDB.selectedId]
+	if not frame then
+		return
+	end
+	entry.movable = false
+ 	self:ApplySettings(true)
+	self:RefreshLockedDisplay()
+end
+
+function Addon:UnlockSelectedEntry()
+	if not TextOnScreenDB then
+		return
+	end
+	local entry = GetEntryById(TextOnScreenDB.selectedId)
+	if not entry then
+		return
+	end
+	local frame = self.entryFrames[TextOnScreenDB.selectedId]
+	if not frame then
+		return
+	end
+	entry.movable = true
+	self:ApplySettings(true)
+	self:RefreshLockedDisplay()
 end
 
 function Addon:AddEntry()
@@ -558,7 +616,7 @@ function Addon:CreateConfigDialog()
 		frame:StopMovingOrSizing()
 	end)
 
-	local MIN_W, MIN_H = 620, 460
+	local MIN_W, MIN_H = 620, 500
 	frame:SetResizable(true)
 	if frame.SetMinResize then
 		frame:SetMinResize(MIN_W, MIN_H)
@@ -579,6 +637,7 @@ function Addon:CreateConfigDialog()
 	resizeButton:SetScript("OnDragStop", function()
 		frame:StopMovingOrSizing()
 		Addon:RefreshPositionDisplay()
+		Addon:RefreshLockedDisplay()
 	end)
 
 	CreateLabel(frame, "Entries:", 16, -36)
@@ -748,6 +807,22 @@ function Addon:CreateConfigDialog()
 	showCheck:ClearAllPoints()
 	showCheck:SetPoint("LEFT", rightButton, "RIGHT", 18, 0)
 
+	local lockedLabel = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	lockedLabel:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -428)
+	lockedLabel:SetText("Locked: -")
+
+	local lockButton = CreateButton(frame, "Lock", 50, 22)
+	lockButton:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -448)
+	lockButton:SetScript("OnClick", function()
+		Addon:LockSelectedEntry()
+	end)
+
+	local unlockButton = CreateButton(frame, "Unlock", 50, 22)
+	unlockButton:SetPoint("LEFT", lockButton, "RIGHT", 6, 0)
+	unlockButton:SetScript("OnClick", function()
+		Addon:UnlockSelectedEntry()
+	end)
+
 	local hint = frame:CreateFontString(nil, "OVERLAY", "GameFontDisable")
 	hint:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 16, 12)
 	hint:SetText("Drag text to move; use buttons for 1px nudges")
@@ -765,6 +840,7 @@ function Addon:CreateConfigDialog()
 		slider:SetWidth(math.max(140, rightWidth - 100))
 		textScroll:SetHeight(math.max(90, h - 280))
 		Addon:RefreshPositionDisplay()
+		Addon:RefreshLockedDisplay()
 	end
 
 	frame:SetScript("OnSizeChanged", function()
@@ -801,6 +877,7 @@ function Addon:CreateConfigDialog()
 	self.ui.fontSizeValue = fontSizeValue
 	self.ui.anchorLabel = anchorLabel
 	self.ui.coordLabel = coordLabel
+	self.ui.lockedLabel = lockedLabel
 end
 
 function Addon:ToggleConfig()
