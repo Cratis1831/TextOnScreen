@@ -94,6 +94,11 @@ The window shows:
 
 These update while you drag, and also when you use the nudge buttons.
 
+### Locking position
+Use the **Lock / Unlock** buttons to lock and unlock the position of the selected text.
+
+When locked, you will be unable to move the text with mouse drag or nudging.
+
 ---
 
 ## Resizing the Window
