@@ -57,6 +57,7 @@ The **Text (multiline)** field supports multiple lines. Newlines will show on th
 
 - **Font size**: Use the slider.
 - **Color**: Click **Pick color**.
+- **Frame strata**: Use the dropdown to set [frame strata](https://warcraft.wiki.gg/wiki/Frame_Strata) for the text. Current frame strata is displayed next to the label.
 
 Changes are previewed immediately.
 

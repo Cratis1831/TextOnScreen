@@ -9,6 +9,7 @@ local ENTRY_DEFAULTS = {
 	color = { r = 1, g = 1, b = 1, a = 1 },
 	showWhenClosed = true,
 	position = { point = "CENTER", relativePoint = "CENTER", x = 0, y = 0 },
+	frameStrata = "WORLD",
 }
 
 local DEFAULTS = {
@@ -82,6 +83,8 @@ function Addon:ApplySettings(isConfigOpen)
 			local pos = entry.position or ENTRY_DEFAULTS.position
 			frame:ClearAllPoints()
 			frame:SetPoint(pos.point or "CENTER", UIParent, pos.relativePoint or "CENTER", pos.x or 0, pos.y or 0)
+
+			frame:SetFrameStrata(entry.frameStrata or ENTRY_DEFAULTS.frameStrata)
 
 			local shouldShow
 			if isConfigOpen then
@@ -394,7 +397,7 @@ function Addon:RefreshEntryList()
 end
 
 function Addon:RefreshEditor()
-	if not (self.ui and self.ui.nameEditBox and self.ui.textEditBox and self.ui.slider and self.ui.showCheck and self.ui.fontSizeValue and TextOnScreenDB) then
+	if not (self.ui and self.ui.nameEditBox and self.ui.textEditBox and self.ui.slider and self.ui.showCheck and self.ui.fontSizeValue and self.ui.frameStrataDropdown and TextOnScreenDB) then
 		return
 	end
 	local entry = GetEntryById(TextOnScreenDB.selectedId)
@@ -407,6 +410,7 @@ function Addon:RefreshEditor()
 	if self.ui.colorButton and self.ui.colorButton.SetEnabled then
 		self.ui.colorButton:SetEnabled(hasEntry)
 	end
+	self.ui.frameStrataDropdown:SetEnabled(hasEntry)
 
 	if entry == nil then
 		self.ui.nameEditBox:SetText("")
@@ -414,6 +418,7 @@ function Addon:RefreshEditor()
 		self.ui.slider:SetValue(ENTRY_DEFAULTS.fontSize)
 		self.ui.showCheck:SetChecked(false)
 		self.ui.fontSizeValue:SetText("")
+		self:RefreshFrameStrataDisplay()
 		self:RefreshPositionDisplay()
 		return
 	end
@@ -425,6 +430,7 @@ function Addon:RefreshEditor()
 	self.ui.slider:SetValue(tonumber(entry.fontSize) or ENTRY_DEFAULTS.fontSize)
 	self.ui.showCheck:SetChecked(not not entry.showWhenClosed)
 	self.ui.fontSizeValue:SetText(tostring(tonumber(entry.fontSize) or ENTRY_DEFAULTS.fontSize))
+	self:RefreshFrameStrataDisplay()
 	self:RefreshPositionDisplay()
 end
 
@@ -465,6 +471,22 @@ function Addon:RefreshPositionDisplayFromFrame(entryId)
 	self.ui.coordLabel:SetText("X: " .. tostring(x) .. "  Y: " .. tostring(y))
 end
 
+function Addon:RefreshFrameStrataDisplay()
+	if not (self.ui and self.ui.frameStrataLabel and TextOnScreenDB) then
+		return
+	end
+	local entry = GetEntryById(TextOnScreenDB.selectedId)
+	if not entry then
+		return
+	end
+	local frame = self.entryFrames[TextOnScreenDB.selectedId]
+	if not frame then
+		self.ui.frameStrataLabel:SetText("-")
+		return
+	end
+	self.ui.frameStrataLabel:SetText(entry.frameStrata or ENTRY_DEFAULTS.frameStrata)
+end
+
 function Addon:NudgeSelectedEntry(dx, dy)
 	if not TextOnScreenDB then
 		return
@@ -480,6 +502,19 @@ function Addon:NudgeSelectedEntry(dx, dy)
 	entry.position.y = (entry.position.y or 0) + dy
 	self:ApplySettings(true)
 	self:RefreshPositionDisplay()
+end
+
+function Addon:SetFrameStrataForSelectedEntry(frameStrata)
+	if not TextOnScreenDB then
+		return
+	end
+	local entry = GetEntryById(TextOnScreenDB.selectedId)
+	if not entry then
+		return
+	end
+	entry.frameStrata = frameStrata
+	Addon:ApplySettings(true)
+	self:RefreshFrameStrataDisplay()
 end
 
 function Addon:AddEntry()
@@ -702,6 +737,22 @@ function Addon:CreateConfigDialog()
 		Addon:OpenColorPicker(TextOnScreenDB and TextOnScreenDB.selectedId)
 	end)
 
+	CreateLabel(frame, "Frame strata:", 330, -330)
+	local frameStrataLabel = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	frameStrataLabel:SetPoint("TOPLEFT", frame, "TOPLEFT", 415, -330)
+	frameStrataLabel:SetText("-")
+	local frameStrataDropdown = CreateFrame("DropdownButton", nil, frame, "WowStyle1DropdownTemplate")
+	frameStrataDropdown:SetDefaultText("Select frame strata")
+	frameStrataDropdown:SetPoint("TOPLEFT", frame, "TOPLEFT", 330, -352)
+	frameStrataDropdown:SetSize(180, 22)
+	frameStrataDropdown:SetupMenu(function(dropdown, rootDescription)
+		rootDescription:CreateButton("BACKGROUND", function() Addon:SetFrameStrataForSelectedEntry("BACKGROUND") end)
+		rootDescription:CreateButton("LOW", function() Addon:SetFrameStrataForSelectedEntry("LOW") end)
+		rootDescription:CreateButton("MEDIUM", function() Addon:SetFrameStrataForSelectedEntry("MEDIUM") end)
+		rootDescription:CreateButton("HIGH", function() Addon:SetFrameStrataForSelectedEntry("HIGH") end)
+		rootDescription:CreateButton("DIALOG", function() Addon:SetFrameStrataForSelectedEntry("DIALOG") end)
+	end)
+
 	local showCheck = CreateFrame("CheckButton", nil, frame, "UICheckButtonTemplate")
 	showCheck.Text:SetText("Show text when dialog is closed")
 	showCheck:SetScript("OnClick", function(selfCheck)
@@ -799,6 +850,8 @@ function Addon:CreateConfigDialog()
 	self.ui.showCheck = showCheck
 	self.ui.colorButton = colorButton
 	self.ui.fontSizeValue = fontSizeValue
+	self.ui.frameStrataDropdown = frameStrataDropdown
+	self.ui.frameStrataLabel = frameStrataLabel
 	self.ui.anchorLabel = anchorLabel
 	self.ui.coordLabel = coordLabel
 end
