@@ -6,6 +6,7 @@ local ENTRY_DEFAULTS = {
 	name = "",
 	text = "",
 	fontSize = 24,
+	fontJustify = "CENTER",
 	color = { r = 1, g = 1, b = 1, a = 1 },
 	showWhenClosed = true,
 	position = { point = "CENTER", relativePoint = "CENTER", x = 0, y = 0 },
@@ -76,6 +77,7 @@ function Addon:ApplySettings(isConfigOpen)
 			local fontSize = Clamp(tonumber(entry.fontSize) or ENTRY_DEFAULTS.fontSize, 8, 128)
 			fs:SetFont(fontPath, fontSize, "OUTLINE")
 			fs:SetText(entry.text or "")
+			fs:SetJustifyH(entry.fontJustify or "CENTER")
 			local c = entry.color or ENTRY_DEFAULTS.color
 			fs:SetTextColor(c.r or 1, c.g or 1, c.b or 1, c.a or 1)
 
@@ -694,6 +696,23 @@ function Addon:CreateConfigDialog()
 		fontSizeValue:SetText(tostring(value))
 		Addon:ApplySettings(true)
 	end)
+
+	local function SetJustifyH(value)
+		local entry = GetEntryById(TextOnScreenDB and TextOnScreenDB.selectedId)
+		entry.fontJustify = value
+		Addon:ApplySettings(true)
+	end
+
+	local function GeneratorFunction(owner, rootDescription)
+		rootDescription:CreateButton("Left", SetJustifyH, "LEFT")
+		rootDescription:CreateButton("Center", SetJustifyH, "CENTER")
+		rootDescription:CreateButton("Right", SetJustifyH, "RIGHT")
+	end
+
+	local justify = CreateFrame("DropdownButton", nil, frame, "WowStyle1DropdownTemplate")
+	justify:SetDefaultText("Justification")
+	justify:SetPoint("CENTER", 0, -250)
+	justify:SetupMenu(GeneratorFunction)
 
 	CreateLabel(frame, "Color:", 220, -330)
 	local colorButton = CreateButton(frame, "Pick color", 100, 22)
